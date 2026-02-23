@@ -1,7 +1,12 @@
-import FeatureFlag from '~/layers/research-hub-dashboard/config/featureFlag';
+import FeatureFlag, {
+  PERMISSION_DASHBOARD,
+  PERMISSION_DASHBOARD_VIEW,
+  PERMISSION_FEATURE_KEY,
+} from '~/layers/research-hub-dashboard/config/featureFlag';
 
 export default defineNuxtRouteMiddleware((to) => {
   const auth = useAppAuth();
+  const { checkPermission } = useRBAC();
 
   // STEP 1: Feature check
   // We check if the module or feature itself is enabled
@@ -15,17 +20,21 @@ export default defineNuxtRouteMiddleware((to) => {
   }
 
   // STEP 2: Permission check (if opt-out from `rbac` middleware)
-  // This step is optional (or even not necessary) if the page also uses 'rbac' middleware
-  // We compare RBAC data with the permission defined in each route `meta` here.
-  // We expected `rbac.permissions` value to be like below:
-  // ```
-  // definePageMeta({
-  //   //... other meta
-  //   rbac: {
-  //     permissions: boolean | string[]  // expect true/false to disable whole access, or array of permission list: ie. ["read", "write", "delete"]
-  //   }
-  // })
-  // ```
+  // Check RBAC permissions for research hub dashboard
+  const hasAccess = checkPermission(
+    PERMISSION_FEATURE_KEY,
+    [PERMISSION_DASHBOARD, PERMISSION_DASHBOARD_VIEW],
+    (permissions: string[]) => {
+      return permissions.some(p =>
+        p === `cms:${PERMISSION_FEATURE_KEY}:${PERMISSION_DASHBOARD}`
+        || p === `cms:${PERMISSION_FEATURE_KEY}:${PERMISSION_DASHBOARD_VIEW}`,
+      );
+    },
+  );
+
+  if (!hasAccess) {
+    throw createError({ statusCode: 403, statusMessage: 'Not Authorized', fatal: true });
+  }
 
   // if not permitted,
   // throw user to 403 page. (to throw to 403 page, pass `fatal: true` !)
